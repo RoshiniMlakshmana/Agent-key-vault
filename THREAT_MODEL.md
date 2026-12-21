@@ -16,3 +16,4 @@ Update this file in the same pull request whenever you change CI workflows, agen
 
 ## Change log
 - YYYY-MM-DD: initial model
+- 2026-12-21: added the Linear MCP server (`.cursor/mcp.json`); key stored as `op://krampus/linear/credential`, not plaintext
