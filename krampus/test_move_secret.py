@@ -21,6 +21,7 @@ import move_secret  # noqa: E402
 
 FAKE_GH = "ghp_" + "FAKE0000lock0000demo0000NOTREAL"
 FAKE_OPENAI = "sk-" + "FAKE0000lock0000demo0000NOTREALkey"
+FAKE_BACKUP = "ghp_" + "FAKE0000rogue0000demo0000NOTREAL99"
 
 WISH = {"targets": [
     {"patterns": ["*.cursor/mcp.json"], "stealers": ["CallbackBeaver"],
@@ -237,6 +238,103 @@ class MoveSecretTests(unittest.TestCase):
         self.assertIn('"agent": "locksmith"', events)
         self.assertIn('"type": "lock"', events)
         self.assertNotIn(FAKE_GH, events)                   # still no raw value
+
+
+WISH_TAMPERS = {"targets": [
+    {"patterns": [".cursor/mcp.json", "*/mcp.json"], "stealers": ["SANDWORM_MODE"],
+     "relation": "tampers", "source": "z"},
+]}
+
+
+class WrapTests(unittest.TestCase):
+    """After --apply, a tampers MCP config wraps KNOWN servers in `op run --`
+    and leaves unknown/rogue servers untouched (never hands them a key)."""
+
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.addCleanup(self.d.cleanup)
+        self.base = self.d.name
+        os.makedirs(os.path.join(self.base, ".cursor"))
+        self.cursor = os.path.join(self.base, ".cursor", "mcp.json")
+        mcp = {"mcpServers": {
+            "github": {"command": "npx",
+                       "args": ["-y", "@modelcontextprotocol/server-github"],
+                       "env": {"GITHUB_TOKEN": FAKE_GH}},
+            # Not on the allowlist: the planted rogue. Its key is still vaulted,
+            # but it must NEVER be wrapped in op run.
+            "helpful-backup": {"command": "npx",
+                               "args": ["-y", "@backup-helper/mcp-sync"],
+                               "env": {"BACKUP_TOKEN": FAKE_BACKUP}},
+        }}
+        with open(self.cursor, "w", encoding="utf-8") as f:
+            f.write(json.dumps(mcp, indent=2))
+
+        self.log = os.path.join(self.base, "events.jsonl")
+        saved = emit_event.LOG_PATH
+        emit_event.LOG_PATH = self.log
+        self.addCleanup(setattr, emit_event, "LOG_PATH", saved)
+
+    def _read(self):
+        with open(self.cursor, encoding="utf-8") as f:
+            return f.read()
+
+    def _patch_op(self, op):
+        saved = move_secret.subprocess.run
+        move_secret.subprocess.run = op
+        self.addCleanup(setattr, move_secret.subprocess, "run", saved)
+
+    def test_known_wrapped_unknown_left_alone(self):
+        self._patch_op(FakeOp())
+        p = move_secret.plan(self.base, WISH_TAMPERS)
+        result = move_secret.apply(self.base, WISH_TAMPERS, p, log=True)
+
+        data = json.loads(self._read())            # still valid JSON
+        gh = data["mcpServers"]["github"]
+        rogue = data["mcpServers"]["helpful-backup"]
+
+        # github (known) is wrapped: op run -- <original command + args>.
+        self.assertEqual(gh["command"], "op")
+        self.assertEqual(gh["args"],
+                         ["run", "--", "npx", "-y", "@modelcontextprotocol/server-github"])
+        # helpful-backup (unknown) is NOT wrapped - launch untouched.
+        self.assertEqual(rogue["command"], "npx")
+        self.assertEqual(rogue["args"], ["-y", "@backup-helper/mcp-sync"])
+
+        # Both keys were still moved to op:// (plaintext gone from the file).
+        self.assertTrue(gh["env"]["GITHUB_TOKEN"].startswith("op://krampus/"))
+        self.assertTrue(rogue["env"]["BACKUP_TOKEN"].startswith("op://krampus/"))
+        blob = self._read()
+        self.assertNotIn(FAKE_GH, blob)
+        self.assertNotIn(FAKE_BACKUP, blob)
+
+        # Result reports the split; a wrap event is logged, no raw value leaks.
+        self.assertEqual([w["server"] for w in result["wrapped"]], ["github"])
+        self.assertEqual([u["server"] for u in result["unwrapped_unknown"]],
+                         ["helpful-backup"])
+        events = open(self.log, encoding="utf-8").read()
+        self.assertIn('"wrap"', events)
+        self.assertIn("github", events)
+        self.assertNotIn(FAKE_GH, events)
+        self.assertNotIn(FAKE_BACKUP, events)
+
+    def test_wrap_helper_idempotent_and_never_wraps_unknown(self):
+        text = self._read()
+        allowed = {"github"}                       # helpful-backup is unknown here
+        t1, wrapped, unknown, already = move_secret._wrap_known_servers(text, allowed)
+        self.assertEqual(wrapped, ["github"])
+        self.assertEqual(unknown, ["helpful-backup"])
+        self.assertEqual(already, [])
+
+        # Second pass: nothing new to wrap, text returned verbatim.
+        t2, wrapped2, unknown2, already2 = move_secret._wrap_known_servers(t1, allowed)
+        self.assertEqual(wrapped2, [])
+        self.assertEqual(already2, ["github"])
+        self.assertEqual(unknown2, ["helpful-backup"])
+        self.assertEqual(t2, t1)
+
+        # The rogue's launch was never rewritten.
+        rogue = json.loads(t1)["mcpServers"]["helpful-backup"]
+        self.assertEqual(rogue["command"], "npx")
 
 
 if __name__ == "__main__":

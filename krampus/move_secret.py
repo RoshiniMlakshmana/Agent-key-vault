@@ -13,8 +13,12 @@ Two modes:
            temp file readable only by the current user, then deleted at once),
            replace the value in the file with its op:// reference (keeping the
            file format valid), verify with `op item list` (names only), and emit
-           a Night watch "lock" event per key. If any op call fails, it stops and
-           leaves that file unchanged.
+           a Night watch "lock" event per key. For an MCP config (a "tampers"
+           file such as .cursor/mcp.json) it then wraps each KNOWN (allowlisted)
+           server's launch in `op run --` so the MCP client resolves the op://
+           env references at launch; unknown/rogue servers are NEVER wrapped
+           (that would hand real secrets to them) - they are reported instead.
+           If any op call fails, it stops and leaves that file unchanged.
 
 Safety:
   * Only ever touches files inside KRAMPUS_HOME (krampus_home() refuses any path
@@ -181,6 +185,55 @@ def _atomic_write(path, text):
         raise
 
 
+# --------------------------------------------------------- MCP op-run wrap ---
+
+def _wrap_known_servers(text, allowed):
+    """Wrap each KNOWN MCP server's launch in `op run --`.
+
+    Rewrites a known server's spec so the MCP client runs
+    `op run -- <original command> <original args...>`, which resolves the op://
+    env references for that one process at launch. Returns
+    (new_text, wrapped, unknown, already):
+
+      wrapped  - names of servers newly wrapped,
+      unknown  - names of non-allowlisted servers, left UNWRAPPED on purpose
+                 (wrapping one would resolve real secrets into a rogue process),
+      already  - names already wrapped (left as-is; wrapping is idempotent).
+
+    Only a JSON file with an `mcpServers` object is touched; anything else is
+    returned unchanged. Env values are never added or altered here. When nothing
+    is newly wrapped the original text is returned verbatim (formatting kept).
+    """
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return text, [], [], []
+    servers = data.get("mcpServers") if isinstance(data, dict) else None
+    if not isinstance(servers, dict):
+        return text, [], [], []
+
+    wrapped, unknown, already = [], [], []
+    for name, spec in servers.items():
+        if not isinstance(spec, dict):
+            continue
+        if str(name).strip().lower() not in allowed:
+            unknown.append(str(name))          # rogue / unverified: NEVER wrap
+            continue
+        args = spec.get("args")
+        args = list(args) if isinstance(args, list) else []
+        if spec.get("command") == "op" and args[:2] == ["run", "--"]:
+            already.append(str(name))          # idempotent: already wrapped
+            continue
+        inner = ([str(spec["command"])] if spec.get("command") else []) + [str(a) for a in args]
+        spec["command"] = "op"
+        spec["args"] = ["run", "--", *inner]
+        wrapped.append(str(name))
+
+    if not wrapped:
+        return text, [], unknown, already       # no change -> keep original text
+    return json.dumps(data, indent=2) + "\n", wrapped, unknown, already
+
+
 # ------------------------------------------------------------------ apply ---
 
 def _planned_replacements(relpath, text, planned):
@@ -201,8 +254,9 @@ def apply(base, wish, plan_data, log=True):
     _assert_vault(plan_data.get("vault"))
     planned = {(p["file"], p["key"], p["masked"]) for p in plan_data.get("keys", [])}
     files = sorted({p["file"] for p in plan_data.get("keys", [])})
+    allowed = scan.allowed_servers()
 
-    moved = []
+    moved, wrapped_servers, unknown_servers = [], [], []
     for relpath in files:
         path = os.path.join(base, *relpath.split("/"))
         if not os.path.isfile(path):
@@ -210,12 +264,9 @@ def apply(base, wish, plan_data, log=True):
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
 
-        repls = _planned_replacements(relpath, text, planned)
-        if not repls:
-            continue
-
         # Phase 1: create every op item first. If one fails, raise BEFORE writing
         # the file, so the file on disk is left exactly as it was.
+        repls = _planned_replacements(relpath, text, planned)
         specs = []
         for start, end, raw, key in repls:
             title = _title(relpath, key)
@@ -224,10 +275,22 @@ def apply(base, wish, plan_data, log=True):
                                 "unchanged." % (key, relpath))
             specs.append((start, end, _op_ref(title), key))
 
-        # Phase 2: all items exist - rewrite the file (reverse order keeps offsets).
+        # Phase 2: swap each value for its op:// reference (reverse order keeps offsets).
         new_text = text
         for start, end, ref, _key in sorted(specs, key=lambda s: s[0], reverse=True):
             new_text = new_text[:start] + ref + new_text[end:]
+
+        # Phase 3: for a "tampers" MCP config, wrap each KNOWN server's launch in
+        # `op run --` so the client resolves the op:// env refs at launch. Unknown
+        # (non-allowlisted) servers are NEVER wrapped - that would hand resolved
+        # secrets to a rogue process - they are reported instead.
+        wrapped, unknown = [], []
+        if any(t.get("relation") == "tampers" for t in scan.match_targets(relpath, wish)):
+            new_text, wrapped, unknown, _already = _wrap_known_servers(new_text, allowed)
+
+        if new_text == text:
+            continue  # nothing changed in this file
+
         # Abort this file (leave it unchanged) if the rewrite malformed it.
         _verify_rewrite(relpath, new_text, [key for _s, _e, _r, key in specs])
         _atomic_write(path, new_text)
@@ -236,9 +299,16 @@ def apply(base, wish, plan_data, log=True):
             if log:
                 emit_event.emit("locksmith", "lock", target=relpath, key=key, ref=ref)
             moved.append({"file": relpath, "key": key, "ref": ref})
+        for name in wrapped:
+            if log:
+                emit_event.emit("locksmith", "wrap", target=relpath, server=name)
+            wrapped_servers.append({"file": relpath, "server": name})
+        for name in unknown:
+            unknown_servers.append({"file": relpath, "server": name})
 
     names = _op_item_list_names()
-    return {"vault": VAULT, "moved": moved, "vault_items": names}
+    return {"vault": VAULT, "moved": moved, "wrapped": wrapped_servers,
+            "unwrapped_unknown": unknown_servers, "vault_items": names}
 
 
 # ------------------------------------------------------------------- main ---
@@ -280,6 +350,12 @@ def main(argv=None):
         return 1
     print(json.dumps(result, indent=2, ensure_ascii=False))
     print("\nMoved %d key(s) into 1Password vault '%s'." % (len(result["moved"]), VAULT))
+    if result.get("wrapped"):
+        print("Wrapped %d known MCP server(s) in `op run --`: %s"
+              % (len(result["wrapped"]), ", ".join(w["server"] for w in result["wrapped"])))
+    if result.get("unwrapped_unknown"):
+        print("NOT wrapped (unknown/rogue - verify or remove, never hand them a key): %s"
+              % ", ".join(u["server"] for u in result["unwrapped_unknown"]))
     return 0
 
 

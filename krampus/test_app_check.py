@@ -60,6 +60,33 @@ class AppCheckTests(unittest.TestCase):
         finally:
             os.environ.update(saved)
 
+    # --keys lets mcp_check check an arbitrary server's env var names.
+    def test_custom_keys_resolved_ok_and_masked(self):
+        env = {"GITHUB_TOKEN": "ghp_" + ("z" * 28) + "9b1c"}
+        ok, lines = app_check.check(env, keys=("GITHUB_TOKEN",))
+        self.assertTrue(ok)
+        self.assertIn("GITHUB_TOKEN loaded (...9b1c)", lines)
+        self.assertNotIn("z" * 28, "\n".join(lines))
+
+    def test_custom_keys_opref_fails(self):
+        env = {"GITHUB_TOKEN": "op://krampus/cursor-mcp-json__GITHUB_TOKEN/credential"}
+        ok, lines = app_check.check(env, keys=("GITHUB_TOKEN",))
+        self.assertFalse(ok)
+        self.assertTrue(all("op://" in l for l in lines))
+
+    def test_main_keys_flag(self):
+        saved = os.environ.pop("GITHUB_TOKEN", None)
+        os.environ["GITHUB_TOKEN"] = "ghp_" + ("z" * 28) + "9b1c"
+        try:
+            self.assertEqual(app_check.main(["--keys", "GITHUB_TOKEN"]), 0)
+            os.environ["GITHUB_TOKEN"] = "op://krampus/x/credential"
+            self.assertEqual(app_check.main(["--keys", "GITHUB_TOKEN"]), 1)
+        finally:
+            if saved is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = saved
+
 
 if __name__ == "__main__":
     unittest.main()
