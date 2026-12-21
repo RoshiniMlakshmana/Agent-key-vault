@@ -85,6 +85,17 @@ Ask: **"use the locksmith agent to plan the lock."** It lists all 7, then:
 > "Same stealer, same files — now **0 real values, 7 useless `op://` tickets**.
 > The keys are gone from disk; what's left is worthless off this machine."
 
+### 5b. The real app still works — Normal PowerShell (you run this)
+```
+op run --env-file=demo_home\project\.env -- py krampus/app_check.py
+```
+> "`op run` swaps the `op://` references for the real values **inside this one
+> process** — nothing is written back to disk. The stand-in app prints
+> `OPENAI_API_KEY loaded (…xxxx)` with a masked tail only, and exits non-zero if
+> a key is missing or still an `op://` string. So vaulting protected the keys
+> **without breaking the app** — the reference resolves to a usable secret at run
+> time." (Claude never runs `op`; this one is yours.)
+
 ### 6. Scribe writes it up — Claude Code
 Ask: **"use the scribe agent to report."** (or `! py krampus/report.py`)
 > "NICE — keys are vaulted. The REPLACE list says rotate all seven anyway: they
