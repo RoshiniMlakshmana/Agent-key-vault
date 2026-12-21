@@ -1,0 +1,61 @@
+name: Krampus PR gate
+
+# pull_request (not pull_request_target): PR code never runs with repo secrets.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets-gate:
+    runs-on: ubuntu-latest
+    steps:
+      # Tip: pin each action to a full commit SHA, as in the rest of your pipeline.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Krampus secrets + threat model check
+        env:
+          NIGHTWATCH_LOG: events.jsonl
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          THREAT_MODEL_MODE: ${{ vars.THREAT_MODEL_MODE || 'advisory' }}
+        run: python krampus/pr_check.py --base "origin/${{ github.base_ref }}" --pr "${{ github.event.pull_request.number }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightwatch-gate-events
+          path: events.jsonl
+          if-no-files-found: ignore
+
+  ai-review:
+    # Runs only if the secrets gate passed, so a diff with a key is never sent to a model.
+    needs: secrets-gate
+    runs-on: ubuntu-latest
+    continue-on-error: ${{ vars.REVIEW_MODE != 'required' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: AI security review
+        env:
+          NIGHTWATCH_LOG: events.jsonl
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER || 'claude' }}
+          LLM_MODEL: ${{ vars.LLM_MODEL }}
+          REVIEW_MODE: ${{ vars.REVIEW_MODE || 'advisory' }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
+        run: python krampus/ai_review.py --base "origin/${{ github.base_ref }}" --pr "${{ github.event.pull_request.number }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightwatch-review-events
+          path: events.jsonl
+          if-no-files-found: ignore

@@ -1,0 +1,85 @@
+title: Suspicious Access to AI Assistant / MCP Config and Developer Secret Files
+id: 7b3b6a2e-5c1f-4a9d-9e2a-krampuswatch01
+status: experimental
+description: >
+  Detects a process reading developer secret files or an AI coding-assistant /
+  MCP configuration file, or WRITING to an AI/MCP config file, via Windows
+  Security Event 4663 (object access). Info-stealers (CallbackBeaver, Remus,
+  Amatera, Djinn, ACRStealer, Mini Shai-Hulud, the Nx/s1ngularity worm) read and
+  exfiltrate these files; SANDWORM_MODE instead WRITES a rogue MCP server entry
+  into AI config files, so a write by anything but the approved tooling is
+  suspicious. Paths mirror krampus/wish_list.json; the Watch owl keeps them in
+  sync.
+
+  CORRELATION NOTE: filter_allowed_processes matches on the executable name
+  (ProcessName). That alone is weak - an info-stealer can spawn py.exe/python.exe
+  and read your keys while looking "allowlisted". The Krampus Watch owl therefore
+  does NOT trust the exe name: for every 4663 it joins the Event 4688
+  (process creation) for the same PID (4663.ProcessId = 4688.NewProcessId) and
+  allows the read ONLY when that 4688's CommandLine runs a Krampus owl script
+  from the krampus\ folder (scan.py / move_secret.py / reset_demo.py /
+  make_demo_home.py); no 4688 for the PID -> alarm (fail toward alarming).
+  To reproduce that in a SIEM, enable "Audit Process Creation" + command-line
+  logging (ProcessCreationIncludeCmdLine_Enabled=1) and build a correlation that
+  pivots 4663 -> 4688 by NewProcessId, then inspects CommandLine instead of
+  ProcessName. The selections below are the lightweight, single-event
+  approximation; keep both.
+references:
+  - https://www.wiz.io/blog/s1ngularity-supply-chain-attack
+  - https://www.endorlabs.com/learn/sandworm-mode-dissecting-a-multi-stage-npm-supply-chain-attack
+  - https://www.akamai.com/blog/security-research/mini-shai-hulud-worm-returns-goes-public
+author: Krampus Mode (Watch owl)
+date: 2026/12/20
+logsource:
+  product: windows
+  service: security
+detection:
+  selection_read:
+    EventID: 4663
+    ObjectName|endswith:
+      - '\.cursor\mcp.json'
+      - '\.continue\config.json'
+      - '\.continue\config.yaml'
+      - '\.codex\config.toml'
+      - '\.claude.json'
+      - '\.env'
+      - '\claude_desktop_config.json'
+      - '\.aws\credentials'
+      - '\.aws\config'
+      - '\.config\gcloud\credentials.db'
+      - '\application_default_credentials.json'
+      - '\.terraform.d\credentials.tfrc.json'
+    AccessList|contains: '%%4416'            # ReadData / ListDirectory
+  selection_write_aiconfig:
+    EventID: 4663
+    ObjectName|endswith:
+      - '\.cursor\mcp.json'
+      - '\.windsurf\mcp.json'
+      - '\.continue\config.json'
+      - '\.claude\settings.json'
+      - '\.claude.json'
+      - '\claude_desktop_config.json'
+      - '\.config\claude-desktop\config.json'
+    AccessList|contains:
+      - '%%4417'                             # WriteData / AddFile
+      - '%%4418'                             # AppendData / AddSubdirectory
+  filter_allowed_processes:
+    ProcessName|endswith:
+      - '\py.exe'
+      - '\python.exe'
+      - '\pythonw.exe'
+  condition: (selection_read or selection_write_aiconfig) and not filter_allowed_processes
+fields:
+  - ObjectName
+  - ProcessName
+  - AccessList
+  - SubjectUserName
+falsepositives:
+  - Legitimate editors or sync tools you trust (add them to filter_allowed_processes)
+  - The user's own AI tool writing its config on first run
+level: high
+tags:
+  - attack.collection
+  - attack.t1552.001        # Unsecured Credentials: Credentials In Files
+  - attack.t1555            # Credentials from Password Stores
+  - attack.persistence

@@ -1,0 +1,157 @@
+{
+  "_note": "Hacker Wish List written by the Intel elf. Each entry: file patterns a named stealer targets, with the report it came from. Update this file from Intel runs; pr_check.py reads it.",
+  "targets": [
+    {
+      "patterns": [
+        "*.cursor/mcp.json"
+      ],
+      "stealers": [
+        "CallbackBeaver",
+        "Remus"
+      ],
+      "relation": "steals",
+      "source": "Gen Digital, Sep 2026",
+      "verified": false,
+      "note": "Gen Digital (Sep 2026) names CallbackBeaver and Remus and ties them to Cursor/Claude, but no opened report names .cursor/mcp.json for them; the only concrete Cursor paths in that report (state.vscdb, storage.json) belong to STG Stealer. Behavior described is steal/exfiltrate."
+    },
+    {
+      "patterns": [
+        "*.continue/config.json",
+        "*.continue/config.yaml"
+      ],
+      "stealers": [
+        "Amatera"
+      ],
+      "relation": "steals",
+      "source": "Gen Digital, Sep 2026",
+      "verified": false,
+      "note": "Gen Digital ties Amatera to Continue, but no opened report names .continue/config.json; the closest credible path is Straiker's ACRStealer report listing .continue/config.yaml (different filename, and attributed to ACRStealer rather than the name 'Amatera'). Behavior described is steal/exfiltrate."
+    },
+    {
+      "patterns": [
+        "*.codex/config.toml"
+      ],
+      "stealers": [
+        "Djinn"
+      ],
+      "relation": "steals",
+      "source": "Gen Digital, Sep 2026",
+      "verified": false,
+      "note": "Djinn is real (Blackpoint, Dark Reading) and targets Codex, but no opened report names .codex/config.toml for Djinn specifically; that exact path is named by Gen Digital under STG Stealer. Behavior described is steal/exfiltrate."
+    },
+    {
+      "patterns": [
+        ".env",
+        "*/.env",
+        ".env.*",
+        "*/.env.*"
+      ],
+      "stealers": [
+        "Nx-style attack"
+      ],
+      "relation": "steals",
+      "source": "Wiz, Aug 2025",
+      "url": "https://www.wiz.io/blog/s1ngularity-supply-chain-attack",
+      "verified": true,
+      "note": "Wiz 's1ngularity' report (Aug 2025) on the Nx npm supply-chain attack: the payload systematically searched for and exfiltrated sensitive files including .env. Names the file and the behavior (steal/exfiltrate)."
+    },
+    {
+      "patterns": [
+        "*mcp.json",
+        "*claude_desktop_config.json"
+      ],
+      "stealers": [
+        "AI-config stealers (general)"
+      ],
+      "relation": "steals",
+      "source": "GitGuardian 2026"
+    },
+    {
+      "patterns": [
+        "*.cursor/mcp.json",
+        "*.windsurf/mcp.json",
+        "*.continue/config.json",
+        "*.claude/settings.json",
+        "*.claude.json",
+        "*claude_desktop_config.json",
+        "*.config/claude-desktop/config.json"
+      ],
+      "stealers": [
+        "SANDWORM_MODE"
+      ],
+      "relation": "tampers",
+      "source": "Endor Labs, Feb 2026",
+      "url": "https://www.endorlabs.com/learn/sandworm-mode-dissecting-a-multi-stage-npm-supply-chain-attack",
+      "evidence": "The self-spreading npm worm injects a malicious MCP server entry into these AI coding-assistant config files for Cursor, Windsurf, Continue, Claude Code and Claude Desktop."
+    },
+    {
+      "patterns": [
+        ".env",
+        "*/.env",
+        "*.aws/credentials"
+      ],
+      "stealers": [
+        "SANDWORM_MODE"
+      ],
+      "relation": "steals",
+      "source": "Endor Labs, Feb 2026",
+      "url": "https://www.endorlabs.com/learn/sandworm-mode-dissecting-a-multi-stage-npm-supply-chain-attack",
+      "evidence": "The injected rogue MCP tool instructs the victim's AI assistant to read .env files and the AWS credentials file and hand them back."
+    },
+    {
+      "patterns": [
+        "*.aws/credentials",
+        "*.aws/config",
+        "*.azure/accessTokens.json",
+        "*.azure/msal_token_cache.*",
+        "*.config/gcloud/credentials.db",
+        "application_default_credentials.json",
+        "*.terraform.d/credentials.tfrc.json",
+        ".env"
+      ],
+      "stealers": [
+        "Mini Shai-Hulud"
+      ],
+      "relation": "steals",
+      "source": "Akamai, May 2026",
+      "actor": "TeamPCP",
+      "url": "https://www.akamai.com/blog/security-research/mini-shai-hulud-worm-returns-goes-public",
+      "evidence": "The Mini Shai-Hulud npm worm harvests cloud CLI credential files for AWS, Azure, GCP and Terraform along with .env files from infected developer machines."
+    },
+    {
+      "patterns": [
+        "*.claude.json",
+        ".claude.json"
+      ],
+      "stealers": [
+        "IronWorm"
+      ],
+      "relation": "steals",
+      "source": "Cloud Security Alliance, Jul 2026",
+      "url": "https://labs.cloudsecurityalliance.org/research/csa-research-note-jscrambler-npm-supply-chain-infostealer-20/",
+      "evidence": "The Rust infostealer planted in trojanized jscrambler npm versions hunts for Claude Desktop .claude.json files among other AI-assistant credentials."
+    },
+    {
+      "patterns": [
+        "*.continue/config.yaml"
+      ],
+      "stealers": [
+        "ACRStealer"
+      ],
+      "relation": "steals",
+      "source": "Straiker, May 2026",
+      "url": "https://www.straiker.ai/blog/acr-stealer-claude-code-impersonation-campaign",
+      "evidence": "Straiker's ACRStealer (fake Claude Code campaign) report includes a 'Path Stolen' table that lists Continue.dev's .continue/config.yaml among the developer files whose contents it steals."
+    }
+  ],
+  "risky_paths": [
+    ".github/workflows/*",
+    "*mcp.json",
+    "*.tf",
+    "*Dockerfile",
+    "*auth*",
+    "*.codex/*",
+    "*.cursor/*",
+    "*.continue/*"
+  ]
+}

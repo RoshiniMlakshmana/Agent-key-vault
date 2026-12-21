@@ -1,0 +1,9 @@
+{
+  "_note": "Known-good MCP servers. Patrol lists every MCP server entry it finds in a guarded AI-config file (a 'tampers' target) and flags any whose name is NOT in 'allowed' as an unknown MCP server - that is exactly what SANDWORM_MODE injects. Names are matched case-insensitively. Add a server here only after you have verified it is one you installed on purpose.",
+  "allowed": [
+    "github",
+    "slack",
+    "notion",
+    "linear"
+  ]
+}

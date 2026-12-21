@@ -1,0 +1,9 @@
+{
+  "_note": "The ONLY scripts allowed to READ a guarded 'steals' file without tripping the Watch owl. A read is allowed only when the process's 4688 command line runs one of these scripts at its PINNED absolute path (from krampus/trusted_scripts.json, written by pin_scripts.py): the .py argument is resolved and must equal a pinned path, so a stealer's own C:\\evil\\scan.py - or any look-alike elsewhere - is not trusted. Matching by resolved path, not by .exe name, closes the gap where any python.exe read looked trusted. This does NOT allow writes to 'tampers' files; those alarm regardless of process, and the Locksmith's own writes are suppressed by the .watch_pause flag.",
+  "allowed_scripts": [
+    "scan.py",
+    "move_secret.py",
+    "reset_demo.py",
+    "make_demo_home.py"
+  ]
+}
