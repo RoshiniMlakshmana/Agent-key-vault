@@ -34,7 +34,7 @@ class RedactionTests(unittest.TestCase):
         out = redact_text(f"a={FAKE_GH}\nb={FAKE_OPENAI}")
         self.assertNotIn(FAKE_GH, out)
         self.assertNotIn(FAKE_OPENAI, out)
-        self.assertIn("[REDACTED …", out)
+        self.assertIn("[REDACTED ...", out)
 
 
 class GenericBoundaryTests(unittest.TestCase):
@@ -98,7 +98,7 @@ class EmitTests(unittest.TestCase):
             emit_event.LOG_PATH = os.path.join(d, "e.jsonl")
             with self.assertRaises(emit_event.RawSecretError):
                 emit_event.emit("gate", "pr_finding", masked=FAKE_GH)
-            emit_event.emit("gate", "pr_finding", masked="…Q7r8")
+            emit_event.emit("gate", "pr_finding", masked="...Q7r8")
             with open(emit_event.LOG_PATH) as f:
                 self.assertNotIn(FAKE_GH, f.read())
 

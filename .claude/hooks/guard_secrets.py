@@ -28,7 +28,7 @@ Template files (.env.example / .sample / .template / .dist) are allowed.
 
 Fail closed: any unexpected error inside the hook blocks the call. The hook
 never prints a raw secret - only the fact that one was present, with a masked
-tail (…4f2a).
+tail (...4f2a).
 
 Invoked from .claude/settings.json as:  py .claude/hooks/guard_secrets.py
 """
@@ -450,7 +450,7 @@ def run():
         for candidate in (target, ti.get("glob")):
             reason = secret_path_reason(candidate, wish)
             if reason:
-                block("%s target '%s' - %s. Only names, masked tails (…4f2a) and "
+                block("%s target '%s' - %s. Only names, masked tails (...4f2a) and "
                       "op:// references may leave a secret file." % (tool, candidate, reason))
 
     elif tool in SHELL_TOOLS:

@@ -31,7 +31,7 @@ GENERIC_PATTERN = re.compile(r"[A-Za-z0-9_\-+/]{32,}={0,2}")
 # KEY_NAME = value / "KEY_NAME": "value"
 ASSIGN = re.compile(r"""["']?([A-Za-z][A-Za-z0-9_]{2,})["']?\s*[:=]\s*["']?([^"'\s,}]+)""")
 
-SAFE_PREFIXES = ("op://", "${", "$(", "<", "your_", "YOUR_", "changeme", "xxx", "…")
+SAFE_PREFIXES = ("op://", "${", "$(", "<", "your_", "YOUR_", "changeme", "xxx", "...", "…")
 
 
 def is_safe_value(value: str) -> bool:
@@ -82,12 +82,16 @@ def find_secrets(text: str, generic: bool = False):
 
 
 def mask(value: str, keep: int = 4) -> str:
+    # ASCII "..." (not the Unicode ellipsis "…"), so masked tails print cleanly
+    # on a Windows console (cp1252/cp437) instead of raising UnicodeEncodeError
+    # or showing mojibake. is_safe_value() and emit_event._check still accept the
+    # legacy "…" prefix too, so older stored events stay valid.
     value = value or ""
-    return "…" + value[-keep:] if len(value) > keep else "…"
+    return "..." + value[-keep:] if len(value) > keep else "..."
 
 
 def redact_text(text: str, generic: bool = True) -> str:
-    """Replace every secret-looking span with [REDACTED …tail]."""
+    """Replace every secret-looking span with [REDACTED ...tail]."""
     out, last = [], 0
     for start, end, raw in find_secrets(text, generic=generic):
         out.append(text[last:start])

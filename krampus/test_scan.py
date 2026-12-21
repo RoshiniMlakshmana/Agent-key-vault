@@ -91,7 +91,7 @@ class ScanTests(unittest.TestCase):
         # Masked tails are present instead.
         masked = [f["masked"] for f in findings if f["type"] == "key"]
         self.assertIn(scan.mask(FAKE_GH), masked)
-        self.assertTrue(all(m.startswith("…") for m in masked))
+        self.assertTrue(all(m.startswith("...") for m in masked))
         with open(self.log, encoding="utf-8") as f:
             events = f.read()
         self.assertNotIn(FAKE_GH, events)

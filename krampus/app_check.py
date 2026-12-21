@@ -1,7 +1,7 @@
 r"""app_check.py - a tiny stand-in "app" that proves the vaulted keys still work.
 
 Reads OPENAI_API_KEY and STRIPE_TEST_KEY from the ENVIRONMENT and prints one
-masked line per key - the key name and a masked tail (…xxxx) only, NEVER the
+masked line per key - the key name and a masked tail (...xxxx) only, NEVER the
 value. It is meant to run under 1Password's `op run`, which swaps the op://
 references in the .env for real values inside this one process:
 

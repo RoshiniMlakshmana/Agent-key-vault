@@ -27,8 +27,8 @@ class AppCheckTests(unittest.TestCase):
         ok, lines = app_check.check(RESOLVED)
         self.assertTrue(ok)
         joined = "\n".join(lines)
-        self.assertIn("OPENAI_API_KEY loaded (…wxyz)", lines)
-        self.assertIn("STRIPE_TEST_KEY loaded (…1234)", lines)
+        self.assertIn("OPENAI_API_KEY loaded (...wxyz)", lines)
+        self.assertIn("STRIPE_TEST_KEY loaded (...1234)", lines)
         # The raw value body never appears.
         self.assertNotIn("x" * 24, joined)
         self.assertNotIn(OPENAI_VAL, joined)

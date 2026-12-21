@@ -17,7 +17,7 @@ py krampus/scan.py
 `scan.py` only ever scans inside `KRAMPUS_HOME` (the demo home), finds plaintext
 keys in "steals" targets, lists MCP servers in "tampers" targets and flags any
 that are not on `krampus/mcp_allowlist.json`, and prints JSON findings. It never
-prints a raw secret value - only key names and masked tails like `…4f2a`.
+prints a raw secret value - only key names and masked tails like `...4f2a`.
 
 Then read the JSON it printed and explain the results to the user in plain
 English. For **each finding**, say what the tagged stealer would actually do:

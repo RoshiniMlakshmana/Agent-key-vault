@@ -7,7 +7,8 @@ Import this from each agent:
          masked=mask(raw_value), stealer="Nx-style attack")
 
 Safety rule: an event must never carry a raw secret. emit() refuses any
-string that looks like a key unless it is masked (starts with "…") or an
+string that looks like a key unless it is masked (starts with "..." - or the
+legacy "…") or an
 op:// reference, so a bug cannot leak a value into the dashboard log.
 """
 import json
@@ -40,7 +41,7 @@ class RawSecretError(ValueError):
 
 def _check(obj, path="event"):
     if isinstance(obj, str):
-        if obj.startswith("…") or obj.startswith("op://"):
+        if obj.startswith(("...", "…")) or obj.startswith("op://"):
             return
         if find_secrets(obj, generic=True):
             raise RawSecretError(f"{path} looks like a raw secret; mask it before emitting")

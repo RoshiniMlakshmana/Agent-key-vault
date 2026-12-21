@@ -16,7 +16,7 @@ watch dashboard (`nightwatch/owl_watch.html`) replays or lives-tails the events.
 
 ## Hard rules (never break these)
 1. **No raw secrets.** No agent ever reads, logs, prints or sends a raw secret value. Only key
-   *names*, masked tails (`…4f2a`), and `op://` references leave an agent. `emit_event._check`
+   *names*, masked tails (`...4f2a`), and `op://` references leave an agent. `emit_event._check`
    and `krampus_secrets.find_secrets` enforce this — don't route around them.
 2. **Demo files stay in `.\demo_home`.** All demo victim files live under `.\demo_home`, pointed to
    by the `KRAMPUS_HOME` env var. Never touch, scan, or write the real user home folder. Set it per

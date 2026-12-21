@@ -91,7 +91,7 @@ op run --env-file=demo_home\project\.env -- py krampus/app_check.py
 ```
 > "`op run` swaps the `op://` references for the real values **inside this one
 > process** — nothing is written back to disk. The stand-in app prints
-> `OPENAI_API_KEY loaded (…xxxx)` with a masked tail only, and exits non-zero if
+> `OPENAI_API_KEY loaded (...xxxx)` with a masked tail only, and exits non-zero if
 > a key is missing or still an `op://` string. So vaulting protected the keys
 > **without breaking the app** — the reference resolves to a usable secret at run
 > time." (Claude never runs `op`; this one is yours.)
