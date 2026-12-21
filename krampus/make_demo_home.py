@@ -42,6 +42,7 @@ FAKE_KEYS = {
     "TOGETHER_API_KEY": _fake(("",),           "FAKEtogether0000demoKRAMPUSnotreal000000"),
     "OPENAI_API_KEY":  _fake(("sk", "-"),      "FAKEopenai0000demoKRAMPUSnotreal00key"),
     "STRIPE_TEST_KEY": _fake(("sk", "_test_"), "FAKE0000demoKRAMPUSnotreal00stripe"),
+    "ANTHROPIC_API_KEY": _fake(("sk", "-ant-"), "FAKEanthropic0000demoKRAMPUSnotreal00key"),
 }
 
 
@@ -94,6 +95,15 @@ def _continue_config():
     }, indent=2) + "\n"
 
 
+def _claude_json():
+    # A Claude Code config holding a plaintext key - the kind IronWorm exfiltrates
+    # from .claude.json (CSA Labs, Jul 2026). Patrol/pr_check flag it via the
+    # wish-list pattern "*.claude.json".
+    return json.dumps({
+        "env": {"ANTHROPIC_API_KEY": FAKE_KEYS["ANTHROPIC_API_KEY"]},
+    }, indent=2) + "\n"
+
+
 def _project_env():
     return (
         "# Demo project secrets - FAKE values for Krampus Mode practice.\n"
@@ -118,6 +128,7 @@ def _project_readme():
 FILES = {
     Path(".cursor") / "mcp.json": _cursor_mcp,
     Path(".continue") / "config.json": _continue_config,
+    Path(".claude.json"): _claude_json,
     Path("project") / ".env": _project_env,
     Path("project") / "README.md": _project_readme,
 }
