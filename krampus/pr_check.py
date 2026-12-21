@@ -38,10 +38,20 @@ def match_any(path, patterns):
 
 
 def stealers_for(path, wish):
+    """Stealer names and sources for every wish-list target matching `path`.
+
+    A stealer from a target with "verified": false is suffixed "(unverified)",
+    exactly as scan._stealer_label does, so a PR finding is not read as confirmed
+    intel when Scout found no credible report naming that stealer AND that file.
+    """
     names, sources = [], []
     for t in wish.get("targets", []):
         if match_any(path, t["patterns"]):
-            names += t["stealers"]
+            unverified = t.get("verified") is False
+            for s in t["stealers"]:
+                label = s + " (unverified)" if unverified else s
+                if label not in names:
+                    names.append(label)
             sources.append(t["source"])
     return names, sources
 
