@@ -8,7 +8,9 @@ AI coding tools keep API keys in plain-text config files: `.env`, `.cursor/mcp.j
 
 Built with Claude Code as a set of subagents, each with one job and only the access it needs. Started at the 1Password hackathon.
 
-![Night watch dashboard](docs/dashboard.png)
+![Night watch dashboard]
+<img width="1265" height="620" alt="image" src="https://github.com/user-attachments/assets/48958ac1-d823-44af-8ffd-3ffc5e5f64cf" />
+
 
 ---
 
@@ -63,9 +65,17 @@ flowchart LR
 
 | Before / after | Watch alarm | PR gate |
 |---|---|---|
-| ![Bandit before and after](docs/bandit-before-after.png) | ![4663 alarm](docs/watch-4663-alarm.png) | ![PR blocked](docs/pr-blocked.png) |
+<img width="506" height="232" alt="image" src="https://github.com/user-attachments/assets/cae1f756-e81e-4f2a-a096-b20268da8247" />
 
-![Guard denies the agent](docs/guard-deny.png)
+<img width="494" height="351" alt="image" src="https://github.com/user-attachments/assets/9ff50595-e4de-48c8-94b1-47e80a54264f" />
+
+<img width="506" height="269" alt="image" src="https://github.com/user-attachments/assets/7081846d-50e9-4a19-866c-481f3e64b93b" />
+
+<img width="495" height="229" alt="image" src="https://github.com/user-attachments/assets/ae4bf8a1-f285-4886-96ff-f70eff5013f2" />
+
+<img width="506" height="217" alt="image" src="https://github.com/user-attachments/assets/fdc30697-48c2-4e85-bff1-84e2781302a3" />
+
+
 
 ---
 
