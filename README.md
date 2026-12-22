@@ -1,4 +1,4 @@
-# 🦉 Krampus Mode
+# 🦉 Agent-key-vault
 
 **Use it yourself:** see [`guides/`](guides/).
 
